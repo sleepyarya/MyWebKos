@@ -4,60 +4,87 @@
 session_start();
 include '../includes/koneksi.php';
 
-// Cek otorisasi Admin (level = '1')
+// 1. Cek Level Admin
 if (!isset($_SESSION['level']) || $_SESSION['level'] != '1') {
-    header("Location: ../index.php"); 
+    header("Location: ../index.php");
     exit();
 }
 
+// 2. TANGKAP ID (Bisa 'id' atau 'id_penyewa' agar fleksibel)
+$id_penyewa = null;
 if (isset($_GET['id_penyewa'])) {
     $id_penyewa = mysqli_real_escape_string($koneksi, $_GET['id_penyewa']);
-    $from_kamar = isset($_GET['from_kamar']) ? mysqli_real_escape_string($koneksi, $_GET['from_kamar']) : null;
+} elseif (isset($_GET['id'])) {
+    $id_penyewa = mysqli_real_escape_string($koneksi, $_GET['id']);
+}
 
-    // Ambil kamar asal sebelum delete
-    $sql_get_kamar = "SELECT id_kamar FROM penyewa WHERE id_penyewa = '$id_penyewa' LIMIT 1";
-    $res_kamar = mysqli_query($koneksi, $sql_get_kamar);
-    $kamar_asal = null;
-    if ($res_kamar && mysqli_num_rows($res_kamar) > 0) {
-        $kamar_asal = mysqli_fetch_assoc($res_kamar)['id_kamar'];
-    }
+// 3. TANGKAP ASAL HALAMAN (Untuk Redirect)
+$from_kamar = isset($_GET['from_kamar']) ? mysqli_real_escape_string($koneksi, $_GET['from_kamar']) : null;
 
-    $sql_delete = "DELETE FROM penyewa WHERE id_penyewa = '$id_penyewa'";
+if ($id_penyewa) {
+    // --- METODE PAKSA HAPUS (NUCLEAR OPTION) ---
+    // Cara ini mematikan pengecekan Foreign Key sementara agar penghapusan tidak diblokir.
     
-    if (mysqli_query($koneksi, $sql_delete)) {
-        // Perbarui pointer kamar.id_penyewa jika mengacu ke penyewa yang dihapus
-        if ($kamar_asal) {
-            $sql_pengganti = "
-                SELECT id_penyewa 
-                FROM penyewa 
-                WHERE id_kamar = '$kamar_asal' 
-                ORDER BY id_penyewa ASC 
-                LIMIT 1
-            ";
-            $res_pengganti = mysqli_query($koneksi, $sql_pengganti);
-            if ($res_pengganti && mysqli_num_rows($res_pengganti) > 0) {
-                $pengganti = mysqli_fetch_assoc($res_pengganti)['id_penyewa'];
-                mysqli_query($koneksi, "UPDATE kamar SET id_penyewa = '$pengganti' WHERE id_kamar = '$kamar_asal'");
-            } else {
-                mysqli_query($koneksi, "UPDATE kamar SET id_penyewa = NULL WHERE id_kamar = '$kamar_asal'");
+    mysqli_begin_transaction($koneksi);
+
+    try {
+        // A. Matikan Pengecekan Kunci Asing
+        mysqli_query($koneksi, "SET FOREIGN_KEY_CHECKS=0");
+
+        // B. Update Kamar (Kosongkan status kamar yang ditempati penyewa ini)
+        // Kita set NULL pada id_penyewa di tabel kamar
+        $sql_kamar = "UPDATE kamar SET status = 'Kosong', id_penyewa = NULL WHERE id_penyewa = '$id_penyewa'";
+        if (!mysqli_query($koneksi, $sql_kamar)) {
+            throw new Exception("Gagal update kamar: " . mysqli_error($koneksi));
+        }
+
+        // C. Hapus Riwayat Pembayaran (Bersihkan data anak)
+        $sql_bayar = "DELETE FROM pembayaran WHERE id_penyewa = '$id_penyewa'";
+        if (!mysqli_query($koneksi, $sql_bayar)) {
+            throw new Exception("Gagal hapus pembayaran: " . mysqli_error($koneksi));
+        }
+
+        // D. Hapus Akun User Login (Jika ada)
+        // Ambil ID User dulu sebelum penyewa dihapus
+        $cek_user = mysqli_query($koneksi, "SELECT id_user FROM penyewa WHERE id_penyewa = '$id_penyewa'");
+        if ($row = mysqli_fetch_assoc($cek_user)) {
+            $id_user_terkait = $row['id_user'];
+            if ($id_user_terkait) {
+                // Hapus data di tabel user
+                mysqli_query($koneksi, "DELETE FROM user WHERE id_user = '$id_user_terkait'");
             }
         }
 
-        $_SESSION['alert_success'] = "Data penyewa berhasil dihapus!";
-    } else {
-        $_SESSION['alert_success'] = "Gagal menghapus data: " . mysqli_error($koneksi);
+        // E. HAPUS PENYEWA (Target Utama)
+        $sql_penyewa = "DELETE FROM penyewa WHERE id_penyewa = '$id_penyewa'";
+        if (!mysqli_query($koneksi, $sql_penyewa)) {
+            throw new Exception("Gagal hapus penyewa: " . mysqli_error($koneksi));
+        }
+
+        // F. Nyalakan Kembali Pengecekan Kunci Asing
+        mysqli_query($koneksi, "SET FOREIGN_KEY_CHECKS=1");
+
+        // Simpan Perubahan
+        mysqli_commit($koneksi);
+        $_SESSION['alert_success'] = "Data penyewa, pembayaran, dan akun user berhasil dihapus TOTAL.";
+
+    } catch (Exception $e) {
+        mysqli_rollback($koneksi);
+        // Pastikan FK check nyala lagi meski error
+        mysqli_query($koneksi, "SET FOREIGN_KEY_CHECKS=1");
+        $_SESSION['alert_error'] = "Gagal Menghapus: " . $e->getMessage();
     }
-    
-    // Jika dari_kamar ada, redirect ke edit_penyewa dengan id_kamar
-    if ($from_kamar) {
-        header("Location: edit_penyewa.php?id_kamar=" . $from_kamar);
-    } else {
-        header("Location: dashboard.php");
-    }
-    exit();
 } else {
-    $_SESSION['alert_success'] = "ID penyewa tidak ditemukan!";
-    header("Location: dashboard.php");
-    exit();
+    $_SESSION['alert_error'] = "ID Penyewa tidak ditemukan.";
 }
+
+// --- LOGIKA REDIRECT PINTAR ---
+// Jika ada parameter from_kamar (dari halaman kelola_penyewa_per_kamar.php), kembalikan kesana
+if (!empty($from_kamar)) {
+    header("Location: kelola_penyewa_per_kamar.php?id_kamar=" . $from_kamar);
+} else {
+    // Jika tidak ada info, kembalikan ke dashboard default
+    header("Location: dashboard.php"); 
+}
+exit();
 ?>

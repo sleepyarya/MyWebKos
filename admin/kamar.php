@@ -4,12 +4,26 @@
 session_start();
 include '../includes/koneksi.php';
 
+// Cek Level Admin
 if (!isset($_SESSION['level']) || $_SESSION['level'] != '1') {
     header("Location: ../index.php"); 
     exit();
 }
 
 $nama_admin = $_SESSION['name'];
+
+// --- [BARU] AUTO-FIX STATUS KAMAR ---
+// Logika: Jika status kamar 'Terisi', TAPI tidak ada data di tabel penyewa yang menempati kamar tersebut,
+// maka ubah statusnya menjadi 'Kosong' dan hapus link id_penyewa di tabel kamar.
+// Note: Status 'Perbaikan' TIDAK akan diganggu.
+mysqli_query($koneksi, "
+    UPDATE kamar k
+    SET k.status = 'Kosong', k.id_penyewa = NULL
+    WHERE k.status = 'Terisi'
+    AND NOT EXISTS (
+        SELECT 1 FROM penyewa p WHERE p.id_kamar = k.id_kamar
+    )
+");
 
 // --- PENGATURAN PAGINATION ---
 $limit = 10; // Jumlah baris per halaman
@@ -243,13 +257,12 @@ include '../includes/layout_top.php';
                                     <?php 
                                     $status_kamar = $data_kamar['status'] ?? '';
 
-                                    // --- PERBAIKAN LOGIKA STATUS ---
                                     if ($status_kamar === 'Terisi') : 
                                     ?>
                                         <span class="badge badge-success">Terisi</span>
                                     <?php elseif ($status_kamar === 'Perbaikan') : ?>
                                         <span class="badge badge-warning">Perbaikan</span>
-                                    <?php else : // Asumsi: Kosong ?>
+                                    <?php else : // Kosong ?>
                                         <span class="badge badge-info">Kosong</span>
                                     <?php endif; ?>
                                     </td>
