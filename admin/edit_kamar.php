@@ -93,11 +93,12 @@ if (isset($_POST['edit_kamar'])) {
 
 $page_title = 'Edit Kamar | Kos Management';
 $layout = 'app';
-$show_topbar = true;
+$show_topbar = false;
 ob_start();
 include '../includes/admin_nav.php';
-$topbar_nav = ob_get_clean();
+$custom_nav = ob_get_clean();
 include '../includes/layout_top.php';
+echo $custom_nav;
 
 // Cek ulang status terisi untuk front-end (HTML)
 $is_kamar_terisi = ($data_kamar && !empty($data_kamar['id_penyewa']) && $data_kamar['status'] == 'Terisi');

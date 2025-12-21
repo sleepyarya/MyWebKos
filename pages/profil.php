@@ -80,11 +80,11 @@ $page_title = 'Edit Profil Saya';
 ob_start();
 ?>
 
-<nav class="nav">
-    <a href="dashboard_penyewa.php" class="btn btn-ghost">
+<nav class="nav" style="background:transparent; border:none; box-shadow:none;">
+    <a href="dashboard_penyewa.php" class="btn btn-ghost" style="margin-right: 8px;">
         <i class="fas fa-arrow-left"></i> Kembali ke Dashboard
     </a>
-    <a href="logout.php" class="btn btn-danger">
+    <a href="logout.php" class="btn btn-danger" style="background-color: #ef4444 !important; color: white !important; border: 1px solid #ef4444 !important; opacity: 1 !important;">
         <i class="fas fa-sign-out-alt"></i> Logout
     </a>
 </nav>

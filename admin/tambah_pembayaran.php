@@ -77,11 +77,12 @@ $bulan_array = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 
 <?php
 $page_title = 'Catat Pembayaran | Kos Management';
 $layout = 'app';
-$show_topbar = true;
+$show_topbar = false;
 ob_start();
 include '../includes/admin_nav.php';
-$topbar_nav = ob_get_clean();
+$custom_nav = ob_get_clean();
 include '../includes/layout_top.php';
+echo $custom_nav;
 ?>
 
 <div class="card">

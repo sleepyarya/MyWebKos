@@ -317,7 +317,8 @@ a:hover {
 
 .card-header {
   padding: var(--space-5) var(--space-5) var(--space-4);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid var(--border); /* Made visible */
+  background-color: #f8fafc; /* Slight contrast for header */
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -328,15 +329,16 @@ a:hover {
 }
 
 .card-title {
+  display: block; /* Ensure it behaves like a block */
   margin: 0;
   font-size: 18px;
   font-weight: 600;
   letter-spacing: -0.01em;
-  color: #ffffff;
+  color: var(--text); /* Fixed color for light theme */
 }
 
 .card-subtitle {
-  margin: var(--space-2) 0 0;
+  margin: 0;
   font-size: 13px;
   color: var(--muted);
   line-height: 1.5;

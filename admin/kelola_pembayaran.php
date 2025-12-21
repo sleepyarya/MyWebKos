@@ -20,11 +20,12 @@ $status_bayar_map = [
 
 $page_title = 'Kelola Pembayaran | Kos Management';
 $layout = 'app';
-$show_topbar = true;
+$show_topbar = false;
 ob_start();
 include '../includes/admin_nav.php';
-$topbar_nav = ob_get_clean();
+$custom_nav = ob_get_clean();
 include '../includes/layout_top.php';
+echo $custom_nav;
 ?>
 
 <style>
